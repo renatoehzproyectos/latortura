@@ -8558,14 +8558,14 @@ const SND = (() => {
     if (blenderBuf || blenderLoading || !ctx) return;
     blenderLoading = true;
     try {
-      const response = await fetch(new URL('Main/grito.mp3', document.baseURI));
+      const response = await fetch(new URL('grito.mp3', document.baseURI));
       if (!response.ok) {
-        if (response.status !== 404) console.warn('No se pudo cargar Main/grito.mp3:', response.status);
+        if (response.status !== 404) console.warn('No se pudo cargar grito.mp3:', response.status);
         return;
       }
       blenderBuf = await ctx.decodeAudioData(await response.arrayBuffer());
     } catch (error) {
-      console.warn('No se pudo cargar Main/grito.mp3:', error);
+      console.warn('No se pudo cargar grito.mp3:', error);
     } finally {
       blenderLoading = false;
     }
