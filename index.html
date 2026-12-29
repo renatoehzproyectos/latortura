@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <script>/* 그림 복구. 게임의 텍스처 사본과 같은 픽셀을 사용하고 변경된 캔버스만 나눠 저장한다. */
@@ -1086,6 +1086,7 @@ body.inBin #count small,body.inBin #saved small{color:var(--worldMuted)}
     <span data-i18n="settings.language">언어</span>
     <select data-language-select>
       <option value="auto" data-i18n="settings.auto">브라우저 언어</option>
+      <option value="es" lang="es">Español</option>
       <option value="ko" lang="ko">한국어</option>
       <option value="ja" lang="ja">日本語</option>
       <option value="en" lang="en">English</option>
@@ -1145,6 +1146,7 @@ body.inBin #count small,body.inBin #saved small{color:var(--worldMuted)}
     <span data-i18n="settings.language">언어</span>
     <select data-language-select>
       <option value="auto" data-i18n="settings.auto">브라우저 언어</option>
+      <option value="es" lang="es">Español</option>
       <option value="ko" lang="ko">한국어</option>
       <option value="ja" lang="ja">日本語</option>
       <option value="en" lang="en">English</option>
@@ -1167,6 +1169,7 @@ body.inBin #count small,body.inBin #saved small{color:var(--worldMuted)}
 <script src="messages.js?v=17"></script>
 <script>
 const paperText={
+  es:['A Utopía','Volver al mundo original','No se pudo abrir Utopía. Inténtalo de nuevo.','Partir hacia Utopía'],
   ko:['유토피아로','원래 세계로 돌아가기','문이 열리지 않아요. 다시 시도해 주세요.','유토피아로 떠나기'],
   en:['To Utopia','Back to the original world','Could not open Utopia. Please try again.','Leave for Utopia'],
   ja:['ユートピアへ','元の世界に戻る','ユートピアを開けませんでした。もう一度お試しください。','ユートピアへ旅立つ'],
@@ -1177,7 +1180,7 @@ for(const [l,[go,back,failed,leave]] of Object.entries(paperText))
   Object.assign(blockPuzzleMessages[l],{'paper.go':go,'paper.back':back,'paper.failed':failed,'paper.leave':leave});
 const gameText = createGameI18n({
   messages: blockPuzzleMessages,
-  fallback: 'ko',
+  fallback: 'es',
   storageKey: 'bp.language',
   aliases: { zh: 'zh-Hans', 'zh-TW': 'zh-Hant', 'zh-HK': 'zh-Hant', 'zh-MO': 'zh-Hant' }
 });
@@ -6031,6 +6034,7 @@ function landInBin(p) {
   }
   saveBin();
   binKick(0.035); SND.thud && SND.thud();
+  if (p.isPart) SND.blenderScream(p);
   if (p.hasFace) setTimeout(() => SND.whimper && SND.whimper(p, 1), 180);
   for (const q of G.pieces) if (q.state === 'rack') { q.flinch = G.time; }
   controls(); updateCount();
@@ -8549,7 +8553,35 @@ const SND = (() => {
   document.addEventListener('visibilitychange', resumeAudio);
   document.addEventListener('pointerup', resumeAudio, true);
   document.addEventListener('keydown', resumeAudio, true);
-  function unlock() { if (!init()) return; resumeAudio(); PIANO.load(); if (MILD) api.bam.warm(); else SCREAM.load(); }
+  let blenderBuf = null, blenderLoading = false;
+  async function loadBlenderScream() {
+    if (blenderBuf || blenderLoading || !ctx) return;
+    blenderLoading = true;
+    try {
+      const response = await fetch(new URL('Main/grito.mp3', document.baseURI));
+      if (!response.ok) {
+        if (response.status !== 404) console.warn('No se pudo cargar Main/grito.mp3:', response.status);
+        return;
+      }
+      blenderBuf = await ctx.decodeAudioData(await response.arrayBuffer());
+    } catch (error) {
+      console.warn('No se pudo cargar Main/grito.mp3:', error);
+    } finally {
+      blenderLoading = false;
+    }
+  }
+  function blenderScream(p) {
+    if (!blenderBuf || !ready()) return false;
+    const duration = Math.min(6, blenderBuf.duration);
+    if (duration <= 0) return false;
+    const source = ctx.createBufferSource(), gain = ctx.createGain(), t = now();
+    source.buffer = blenderBuf;
+    gain.gain.value = 0.85;
+    source.connect(gain); out(gain, panOf(p), 0.16);
+    source.start(t, 0, duration);
+    return true;
+  }
+  function unlock() { if (!init()) return; resumeAudio(); PIANO.load(); loadBlenderScream(); if (MILD) api.bam.warm(); else SCREAM.load(); }
   // Only the flight and the furnace are skippable. Gate their direct and
   // reverb sends together, including any voices already scheduled to start later.
   let kilnMix = null, routingKiln = false;
@@ -9172,7 +9204,7 @@ const SND = (() => {
       scrib() { if (!ready()) return; const t = now(), f = 2300 + Math.random() * 1500; noise(t, 0.008, 0.05, 0.13, 'bandpass', f, f * 1.35, 1.8, { wet: 0 }); },
       chew() { if (!ready()) return; const t = now(); noise(t, 0.002, 0.075, 0.4, 'bandpass', 900 + Math.random() * 400, 520, 1.1, { wet: 0.02 }); for (let i = 0; i < 5; i++) noise(t + 0.008 + i * 0.012, 0.0008, 0.014, 0.22, 'bandpass', 1800 + Math.random() * 2200, 1500, 2.5, { wet: 0.02 }); tone('sine', 150, 84, t, 0.002, 0.08, 0.2, { wet: 0 }); },
     } : null,
-    unlock, init, music: MUSIC, pumpBinAudio,
+    unlock, init, blenderScream, music: MUSIC, pumpBinAudio,
     paper(){
       if(!ready())return;
       const t=now();
